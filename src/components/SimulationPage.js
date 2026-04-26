@@ -163,6 +163,13 @@ const BlockedMsg = styled.div`
   font-size: 12px; font-weight: 500; margin-bottom: 10px;
 `;
 
+const ErrorMsg = styled.div`
+  background: ${tokens.redBg}; color: ${tokens.redText};
+  border-radius: ${tokens.radiusSm}; padding: 10px 12px;
+  font-size: 12px; font-weight: 500; margin-bottom: 10px;
+  white-space: pre-wrap;
+`;
+
 const DisabledNote = styled.div`
   background: #f8f9fa; border: 1px solid ${tokens.borderLight};
   border-radius: ${tokens.radiusSm}; padding: 8px 12px;
@@ -271,6 +278,7 @@ const SimulationPage = ({
   const [running,  setRunning]  = useState(false);
   const [blocked,  setBlocked]  = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [simError,  setSimError]  = useState(null);
   const [rolePerms, setRolePerms] = useState(null);
 
   useEffect(() => {
@@ -339,15 +347,27 @@ const SimulationPage = ({
     setSelectedFlight(flight);
     setSearchQuery(`${flight.flightNo} — ${flight.airline}`);
     setSearchFocused(false);
-    onSimulationResult(null); setBlocked(false); setNotFound(false);
-    setWindSpeed(null); setWindGusts(null); setPrecipitation(null);
-    setVisibilityKm(null); setWeatherCode(null);
-    setPrevDelay(null); setMucArr1h(null); setMucDep1h(null);
-  }, []);
+    onSimulationResult(null);
+    setBlocked(false);
+    setNotFound(false);
+    setSimError(null);
+    setWindSpeed(null);
+    setWindGusts(null);
+    setPrecipitation(null);
+    setVisibilityKm(null);
+    setWeatherCode(null);
+    setPrevDelay(null);
+    setMucArr1h(null);
+    setMucDep1h(null);
+  }, [onSimulationResult]);
 
   const handleRun = async () => {
     if (!selectedFlight || running) return;
-    setRunning(true); onSimulationResult(null); setBlocked(false); setNotFound(false);
+    setRunning(true);
+    onSimulationResult(null);
+    setBlocked(false);
+    setNotFound(false);
+    setSimError(null);
 
     const ov = {};
     if (windSpeed     !== null) ov.wind_speed_10m      = windSpeed;
@@ -361,17 +381,32 @@ const SimulationPage = ({
 
     const res = await simulateFlight(selectedFlight.flightNo, selectedFlight.sched_utc, ov);
     setRunning(false);
-    if (!res)           return;
+    if (!res) {
+      setSimError('No response from server. Is the Express API (port 5000) running?');
+      return;
+    }
+    if (res._error) {
+      setSimError(res._message || 'Simulation failed');
+      return;
+    }
     if (res._landed)    { setBlocked(true);  return; }
     if (res._not_found) { setNotFound(true); return; }
     onSimulationResult(res);
   };
 
   const handleReset = () => {
-    setWindSpeed(null); setWindGusts(null); setPrecipitation(null);
-    setVisibilityKm(null); setWeatherCode(null);
-    setPrevDelay(null); setMucArr1h(null); setMucDep1h(null);
-    onSimulationResult(null); setBlocked(false);
+    setWindSpeed(null);
+    setWindGusts(null);
+    setPrecipitation(null);
+    setVisibilityKm(null);
+    setWeatherCode(null);
+    setPrevDelay(null);
+    setMucArr1h(null);
+    setMucDep1h(null);
+    onSimulationResult(null);
+    setBlocked(false);
+    setNotFound(false);
+    setSimError(null);
   };
 
   const overrideCount = [
@@ -456,6 +491,7 @@ const SimulationPage = ({
 
                   {blocked  && <BlockedMsg>⚠️ Flight has already landed — simulation unavailable.</BlockedMsg>}
                   {notFound && <BlockedMsg>Flight not found in prediction pipeline.</BlockedMsg>}
+                  {simError && <ErrorMsg>❌ {simError}</ErrorMsg>}
 
                   {/* Weather */}
                   <SecHead>☁️ Weather (MUC)</SecHead>
@@ -573,7 +609,7 @@ const SimulationPage = ({
                     {selectedFlight && overrideCount === 0 && (
                       <span style={{ fontSize: 11, background: tokens.primaryLight,
                         color: tokens.primary, padding: '5px 12px', borderRadius: 8 }}>
-                        ✓ Flight selected — adjust a parameter then click Run
+                        ✓ Flight selected — click Run (uses live pipeline data), or change sliders first to simulate &quot;what-if&quot;
                       </span>
                     )}
                   </EmptyMsg>

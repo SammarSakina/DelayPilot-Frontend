@@ -633,8 +633,34 @@ export const simulateFlight = async (number_raw, sched_utc, overrides = {}) => {
   } catch (err) {
     if (err.response?.status === 409) return { _landed: true };
     if (err.response?.status === 404) return { _not_found: true };
-    console.warn('[predictionService] simulateFlight failed:', err.message);
-    return null;
+
+    const d = err.response?.data;
+    let message =
+      (typeof d?.error === 'string' && d.error) ||
+      (typeof d?.message === 'string' && d.message) ||
+      (typeof d?.detail === 'string' && d.detail) ||
+      null;
+    if (!message && Array.isArray(d?.detail)) {
+      message = d.detail
+        .map((x) => (x && typeof x === 'object' ? x.msg : String(x)))
+        .filter(Boolean)
+        .join(' ');
+    }
+    if (!message) {
+      if (err.code === 'ECONNABORTED') {
+        message = 'Request timed out — the pipeline may be busy. Try again.';
+      } else if (err.code === 'ECONNREFUSED' || /network error/i.test(String(err.message))) {
+        message =
+          'Could not reach the API. Start Express (port 5000) and the Python pipeline (port 8000), then try again.';
+      } else {
+        message = err.message || 'Simulation failed';
+      }
+    }
+    if (err.response?.status === 502) {
+      message = `Pipeline unavailable (502): ${message}. Is python start_delaypilot.py running?`;
+    }
+    console.warn('[predictionService] simulateFlight failed:', message);
+    return { _error: true, _message: message };
   }
 };
 
