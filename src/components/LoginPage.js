@@ -413,7 +413,7 @@ const LoginPage = ({ onLogin, onGoBack }) => {
         // Normalize generic axios network errors into a clearer message
         if (err?.message && err.message.toLowerCase().includes('network error')) {
           errorMessage =
-            'Cannot reach the DelayPilot server. Make sure the backend is running and your Supabase project is active, then try again.';
+            'Cannot reach the Express API (usually http://localhost:5000). Start the Node backend (frontend/backend), confirm /api/health works, and check database settings in frontend/backend/.env (Postgres or Supabase).';
         } else {
           errorMessage =
             err?.message ||

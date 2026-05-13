@@ -1,13 +1,30 @@
+const path = require('path');
 const { Pool } = require('pg');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+
+/** Trim and strip optional surrounding quotes from .env values */
+function envStr(key) {
+  let v = process.env[key];
+  if (v == null) return undefined;
+  v = String(v).trim();
+  if (!v) return undefined;
+  if (
+    (v.startsWith('"') && v.endsWith('"')) ||
+    (v.startsWith("'") && v.endsWith("'"))
+  ) {
+    v = v.slice(1, -1);
+  }
+  return v;
+}
 
 // Support Supabase connection string or individual parameters
 let poolConfig;
 
-if (process.env.DATABASE_URL) {
+const databaseUrl = envStr('DATABASE_URL');
+if (databaseUrl) {
   // Use Supabase connection string (preferred for Supabase)
   poolConfig = {
-    connectionString: process.env.DATABASE_URL,
+    connectionString: databaseUrl,
     ssl: process.env.DB_SSL !== 'false' ? { rejectUnauthorized: false } : false,
     max: 20,
     idleTimeoutMillis: 30000,
@@ -15,12 +32,13 @@ if (process.env.DATABASE_URL) {
   };
 } else {
   // Use individual parameters (for local PostgreSQL or custom setup)
+  const dbPort = parseInt(envStr('DB_PORT') || '5432', 10);
   poolConfig = {
-    user: process.env.DB_USER || 'postgres',
-    host: process.env.DB_HOST || 'localhost',
-    database: process.env.DB_NAME || 'delaypilot',
-    password: process.env.DB_PASSWORD || 'postgres',
-    port: process.env.DB_PORT || 5432,
+    user: envStr('DB_USER') || 'postgres',
+    host: envStr('DB_HOST') || 'localhost',
+    database: envStr('DB_NAME') || 'delaypilot',
+    password: envStr('DB_PASSWORD') || 'postgres',
+    port: Number.isFinite(dbPort) ? dbPort : 5432,
     ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
     max: 20,
     idleTimeoutMillis: 30000,

@@ -722,7 +722,7 @@ const Settings = ({
           <Key>Timezone</Key>
           <Value>UTC</Value>
           <Key>Server</Key>
-          <Value>localhost:8000 (FastAPI) · localhost:5000 (Express)</Value>
+          <Value>localhost:8000/8001 (FastAPI) · localhost:5000 (Express)</Value>
           <Key>Database</Key>
           <Value>PostgreSQL via Supabase</Value>
           <Key>Pipeline Status</Key>
@@ -956,7 +956,7 @@ const Settings = ({
         </SectionHeader>
         {pipelineWarning ? (
           <WarningBox>
-            Pipeline server not reachable. Check that the FastAPI server is running on port 8000.
+            Pipeline server not reachable. Check that the FastAPI server is running (port 8000, or 8001 if you use the local dev script).
           </WarningBox>
         ) : pipelineLogs.length === 0 ? (
           <Timeline>

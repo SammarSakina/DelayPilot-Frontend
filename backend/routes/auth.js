@@ -2,8 +2,9 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const path = require('path');
 const { query } = require('../config/database');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const router = express.Router();
 
@@ -185,7 +186,9 @@ router.post('/login', async (req, res) => {
     }
 
     const userByRole = userByUsername.rows.filter(
-      u => u.role.toLowerCase() === role.toLowerCase()
+      (u) =>
+        u.role &&
+        String(u.role).toLowerCase() === String(role).toLowerCase()
     );
 
     if (userByRole.length === 0) {
@@ -206,7 +209,19 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    const passwordMatch = await bcrypt.compare(password, user.password);
+    let passwordMatch = false;
+    try {
+      passwordMatch = await bcrypt.compare(password, user.password || '');
+    } catch (bcryptErr) {
+      console.error('Login bcrypt error (stored password may not be a bcrypt hash):', bcryptErr.message);
+      return res.status(500).json({
+        success: false,
+        message:
+          'Account password data is invalid. Reset the password or re-seed the users table with bcrypt hashes.',
+        errorType: 'PASSWORD_HASH_INVALID',
+        detail: process.env.NODE_ENV === 'development' ? bcryptErr.message : undefined,
+      });
+    }
 
     if (!passwordMatch) {
       return res.status(401).json({
@@ -252,7 +267,8 @@ router.post('/login', async (req, res) => {
     console.error('Login error:', error);
     return res.status(500).json({
       success: false,
-      message: 'Internal server error. Please try again.'
+      message: 'Internal server error. Please try again.',
+      detail: process.env.NODE_ENV === 'development' ? error.message : undefined,
     });
   }
 });

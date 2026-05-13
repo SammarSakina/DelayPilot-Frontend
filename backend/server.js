@@ -1,10 +1,13 @@
+const path = require('path');
+// Always load .env from this package folder (works when npm cwd is the monorepo root)
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+
 const express = require('express');
 const cors = require('cors');
 const WebSocket = require('ws');
 const jwt = require('jsonwebtoken');
 const { initDatabase } = require('./config/database');
 const authRoutes = require('./routes/auth');
-require('dotenv').config();
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
 
@@ -67,10 +70,7 @@ app.use((req, res) => {
 // Start server
 const startServer = async () => {
   try {
-    // Initialize database
-    await initDatabase();
-
-    // Start listening — capture httpServer so WebSocket can share the port
+    // Listen first so /api/health works even if DB init fails (wrong .env cwd, etc.)
     const httpServer = app.listen(PORT, () => {
       console.log(`🚀 Server is running on http://localhost:${PORT}`);
       console.log(`📡 API endpoints available at http://localhost:${PORT}/api`);
@@ -137,6 +137,14 @@ const startServer = async () => {
     });
 
     console.log(`🔌 WebSocket server attached on ws://localhost:${PORT}`);
+
+    try {
+      await initDatabase();
+      console.log('✅ Database tables ready');
+    } catch (dbErr) {
+      console.error('❌ Database init failed (login and DB routes will not work):', dbErr.message);
+      console.error('   Fix frontend/backend/.env — see .env.example (DB_PASSWORD or DATABASE_URL).');
+    }
   } catch (error) {
     console.error('❌ Failed to start server:', error);
     process.exit(1);
